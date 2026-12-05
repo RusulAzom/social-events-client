@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRequireAuth } from "@/lib/use-require-auth";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui-button";
 import AccessDenied from "@/components/access-denied";
@@ -45,7 +45,7 @@ export default function ManageEventsPage() {
     (async () => {
       try {
         const query = new URLSearchParams({ email: session.user.email });
-        const res = await api.get(`${process.env.NEXT_PUBLIC_API_URL}/api/my-events?${query}`);
+        const res = await api.get(`${API_URL}/api/my-events?${query}`);
         if (res.ok && !cancelled) {
           const data = await res.json();
           const raw = data.events || data || [];
@@ -141,7 +141,7 @@ export default function ManageEventsPage() {
 
     setSaving(true);
     try {
-      const res = await api.put(`${process.env.NEXT_PUBLIC_API_URL}/api/events/${editing.id}`, {
+      const res = await api.put(`${API_URL}/api/events/${editing.id}`, {
         ...editForm,
         eventDate: eventDate.toISOString(),
       });
@@ -166,7 +166,7 @@ export default function ManageEventsPage() {
   async function handleDelete() {
     if (!deleteId) return;
     try {
-      const res = await api.delete(`${process.env.NEXT_PUBLIC_API_URL}/api/events/${deleteId}`);
+      const res = await api.delete(`${API_URL}/api/events/${deleteId}`);
       if (res.ok) {
         setEvents((currentEvents) => currentEvents.filter((event) => event.id !== deleteId));
         toast({ title: "Event deleted" });

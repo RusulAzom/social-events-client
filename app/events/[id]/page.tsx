@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense } from "react";
 
 import { useToast } from "@/components/ui/use-toast";
 import { authClient } from "@/lib/auth-client";
-import { api, AuthenticationError } from "@/lib/api";
+import { api, API_URL, AuthenticationError } from "@/lib/api";
 import { Button } from "@/components/ui-button";
 import { Calendar, MapPin, Users } from "lucide-react";
 import Image from "next/image";
@@ -48,7 +48,7 @@ function EventDetails() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/events/${params.id}`);
+        const res = await fetch(`${API_URL}/api/events/${params.id}`);
         if (res.ok) {
           const data = await res.json();
           const raw = data.event || data;
@@ -83,7 +83,7 @@ function EventDetails() {
     }
 
     try {
-      const res = await api.post(`${process.env.NEXT_PUBLIC_API_URL}/api/joined-events`, {
+      const res = await api.post(`${API_URL}/api/joined-events`, {
         eventId: event.id,
         userEmail: session.user.email,
       });

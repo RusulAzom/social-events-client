@@ -5,6 +5,7 @@ import EventSkeleton from "@/components/event-skeleton";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui-button";
 import Link from "next/link";
+import { API_URL } from "@/lib/api";
 
 const EVENT_TYPES = ["Cleanup", "Plantation", "Donation", "Awareness", "Relief"];
 
@@ -28,7 +29,7 @@ export default function UpcomingEventsPage() {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/events`);
+        const res = await fetch(`${API_URL}/api/events`);
         if (res.ok && !cancelled) {
           const data = await res.json();
           const raw = data.events || data || [];

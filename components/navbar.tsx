@@ -13,10 +13,11 @@ import {
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/lib/auth-client";
+import { clearCachedToken } from "@/lib/api";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export function Navbar() {
-  const { data: session } = authClient.useSession();
+  const { data: session, refetch } = authClient.useSession();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const router = useRouter();
@@ -24,8 +25,11 @@ export function Navbar() {
   const isAuthenticated = !!session?.user;
 
   const handleLogout = async () => {
+    clearCachedToken();
     await signOut();
+    await refetch();
     setDropdownOpen(false);
+    setMobileMenuOpen(false);
     router.refresh();
   };
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin, Clock } from "lucide-react";
 import { format } from "date-fns";
 import EventSkeleton from "@/components/event-skeleton";
+import { API_URL } from "@/lib/api";
 
 interface RecentEvent {
   _id: string;
@@ -23,7 +24,7 @@ export function RecentEvents() {
   useEffect(() => {
     async function loadRecentEvents() {
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/events/recent`);
+        const res = await fetch(`${API_URL}/api/events/recent`);
         if (res.ok) {
           const data = await res.json();
           setEvents(Array.isArray(data) ? data : data.events || []);

@@ -1,6 +1,7 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
+import { POST_AUTH_ROUTE, usePostAuthRedirect } from "@/lib/use-require-auth";
 import { useState } from "react";
 import Link from "next/link";
 import { Mail, Lock } from "lucide-react";
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { completeAuthRedirect } = usePostAuthRedirect("/login", loading);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +34,8 @@ export default function LoginPage() {
         return;
       }
 
+      await completeAuthRedirect();
+
       toast({
         title: "Welcome back!",
         description: "You have successfully logged in.",
@@ -50,10 +54,19 @@ export default function LoginPage() {
   const handleGitHubSignIn = async () => {
     setLoading(true);
     try {
-      await authClient.signIn.social({
+      const response = await authClient.signIn.social({
         provider: "github",
-        callbackURL: "/",
+        callbackURL: POST_AUTH_ROUTE,
       });
+
+      if (response?.error) {
+        toast({
+          title: "GitHub sign-in failed",
+          description: response.error.message || "Unable to start GitHub sign-in",
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
     } catch (error) {
       toast({
         title: "GitHub sign-in failed",
@@ -112,7 +125,7 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6">
-          <Button variant="outline" onClick={handleGitHubSignIn} className="w-full py-3 flex items-center justify-center gap-2">
+          <Button variant="outline" onClick={handleGitHubSignIn} disabled={loading} className="w-full py-3 flex items-center justify-center gap-2">
             Continue with GitHub
           </Button>
         </div>

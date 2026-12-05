@@ -1,16 +1,13 @@
 import { authClient } from "@/lib/auth-client";
 
 const isProd = process.env.NODE_ENV === "production";
+const PROD_API_URL = "https://social-events-server-puce.vercel.app";
 
-// Resolve the backend API URL dynamically. Falls back to localhost:5000 in
-// development so the dev server works without env overrides. In production
-// NEXT_PUBLIC_API_URL must be set (Vercel/Render).
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || (isProd ? undefined : "http://localhost:5000");
-
-if (!API_URL && isProd) {
-  throw new Error("NEXT_PUBLIC_API_URL is not configured.");
-}
+// Resolve and normalize the backend API URL (strip trailing slashes).
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL?.trim() ||
+  (isProd ? PROD_API_URL : "http://localhost:5000")
+).replace(/\/+$/, "");
 
 const cachedTokens = new Map<string, string>();
 const tokenPromises = new Map<string, Promise<string>>();
@@ -23,7 +20,7 @@ export class AuthenticationError extends Error {
 }
 
 /**
- * Fetches a backend JWT from ${NEXT_PUBLIC_API_URL}/api/jwt
+ * Fetches a backend JWT from ${API_URL}/api/jwt
  * for the current BetterAuth session.
  */
 async function fetchBackendToken(): Promise<{ token: string; sessionToken: string }> {
@@ -45,6 +42,7 @@ async function fetchBackendToken(): Promise<{ token: string; sessionToken: strin
     const res = await fetch(`${API_URL}/api/jwt`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify({ email, sessionToken }),
     });
 
@@ -91,6 +89,7 @@ export async function fetchWithAuth(
 
   const response = await fetch(input, {
     ...init,
+    credentials: init?.credentials ?? "include",
     headers,
   });
 
@@ -99,7 +98,11 @@ export async function fetchWithAuth(
   cachedTokens.delete(credentials.sessionToken);
   const refreshedCredentials = await fetchBackendToken();
   headers.set("Authorization", `Bearer ${refreshedCredentials.token}`);
-  return fetch(input, { ...init, headers });
+  return fetch(input, {
+    ...init,
+    credentials: init?.credentials ?? "include",
+    headers,
+  });
 }
 
 /**

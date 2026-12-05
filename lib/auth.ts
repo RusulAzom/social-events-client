@@ -1,42 +1,100 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { nextCookies } from "better-auth/next-js";
 import { MongoClient } from "mongodb";
 
-const client = new MongoClient(process.env.MONGODB_URI!);
-await client.connect();
-const db = client.db("social-events");
+const PROD_CLIENT_URL = "https://social-events-client-pied.vercel.app";
+const PROD_SERVER_URL = "https://social-events-server-puce.vercel.app";
 
 const isProd = process.env.NODE_ENV === "production";
+const isVercel = Boolean(
+  process.env.VERCEL ||
+    process.env.VERCEL_ENV ||
+    process.env.VERCEL_URL ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+);
 
-// Dynamically resolve the auth base URL. In production this must come from
-// BETTER_AUTH_URL (set on Vercel/Render). In development we fall back to
-// http://localhost:3000 so the dev server works without any env overrides.
+function normalizeOrigin(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  try {
+    return new URL(trimmed).origin;
+  } catch {
+    return trimmed.replace(/\/+$/, "");
+  }
+}
+
+function isLocalhostOrigin(origin?: string): boolean {
+  if (!origin) return false;
+  return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+}
+
+function getEnvOrigin(value?: string | null): string | undefined {
+  const normalized = normalizeOrigin(value);
+  if (!normalized) return undefined;
+  // Prevent a copied .env.local localhost URL from breaking Vercel deployments
+  if (isVercel && isLocalhostOrigin(normalized)) return undefined;
+  return normalized;
+}
+
+const globalForMongo = globalThis as typeof globalThis & {
+  __mongoClientPromise?: Promise<MongoClient>;
+};
+
+const mongoUri = process.env.MONGODB_URI;
+if (!mongoUri) {
+  throw new Error("MONGODB_URI is not configured.");
+}
+
+if (!globalForMongo.__mongoClientPromise) {
+  const client = new MongoClient(mongoUri);
+  globalForMongo.__mongoClientPromise = client.connect();
+}
+
+const client = await globalForMongo.__mongoClientPromise;
+const db = client.db("social-events");
+
+// Resolve a canonical baseURL so OAuth redirect_uri matches the registered
+// GitHub OAuth callback URL (https://social-events-client-pied.vercel.app/api/auth/callback/github)
+// and state cookies stay bound to the same host.
 const baseURL =
-  process.env.BETTER_AUTH_URL ||
-  (isProd
-    ? {
-        allowedHosts: [
-          process.env.NEXT_PUBLIC_APP_URL?.replace(/^https?:\/\//, ""),
-          process.env.VERCEL_URL,
-        ].filter(Boolean) as string[],
-        fallback: process.env.NEXT_PUBLIC_APP_URL,
-        protocol: "auto" as const,
-      }
-    : {
-        allowedHosts: ["localhost:3000"],
-        fallback: "http://localhost:3000",
-        protocol: "http" as const,
-      });
+  getEnvOrigin(process.env.BETTER_AUTH_URL) ||
+  getEnvOrigin(process.env.NEXT_PUBLIC_BETTER_AUTH_URL) ||
+  getEnvOrigin(process.env.NEXT_PUBLIC_APP_URL) ||
+  getEnvOrigin(process.env.CLIENT_URL) ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+    : undefined) ||
+  (isVercel || isProd ? PROD_CLIENT_URL : "http://localhost:3000");
 
-// Origins that BetterAuth should trust for CSRF/origin checks and OAuth
-// callbacks. Includes the client frontend URL, the app URL, any Vercel
-// preview deployment, and localhost for local development.
-const trustedOrigins = [
-  process.env.CLIENT_URL,
-  process.env.NEXT_PUBLIC_APP_URL,
-  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
-  isProd ? undefined : "http://localhost:3000",
-].filter((o): o is string => o !== undefined && o !== null);
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      baseURL,
+      getEnvOrigin(process.env.CLIENT_URL),
+      getEnvOrigin(process.env.NEXT_PUBLIC_APP_URL),
+      getEnvOrigin(process.env.NEXT_PUBLIC_BETTER_AUTH_URL),
+      getEnvOrigin(process.env.BETTER_AUTH_URL),
+      getEnvOrigin(process.env.NEXT_PUBLIC_API_URL),
+      PROD_CLIENT_URL,
+      PROD_SERVER_URL,
+      "https://social-events-client-*.vercel.app",
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+        : undefined,
+      process.env.VERCEL_BRANCH_URL
+        ? `https://${process.env.VERCEL_BRANCH_URL.trim()}`
+        : undefined,
+      process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL.trim()}`
+        : undefined,
+      ...(isVercel ? [] : ["http://localhost:3000", "http://127.0.0.1:3000"]),
+    ].filter((o): o is string => Boolean(o))
+  )
+);
+
+const useSecure = isProd || isVercel || baseURL.startsWith("https://");
 
 export const auth = betterAuth({
   database: mongodbAdapter(db),
@@ -50,8 +108,20 @@ export const auth = betterAuth({
     github: {
       clientId: process.env.GITHUB_CLIENT_ID!,
       clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+      redirectURI: `${baseURL}/api/auth/callback/github`,
     },
   },
+  advanced: {
+    trustedProxyHeaders: true,
+    useSecureCookies: useSecure,
+    defaultCookieAttributes: {
+      sameSite: "lax",
+      secure: useSecure,
+      httpOnly: true,
+      path: "/",
+    },
+  },
+  plugins: [nextCookies()],
 });
 
 export type Session = typeof auth.$Infer.Session;

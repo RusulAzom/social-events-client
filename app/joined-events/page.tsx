@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import AccessDenied from "@/components/access-denied";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { useToast } from "@/components/ui/use-toast";
 import Link from "next/link";
 import { Calendar, Users } from "lucide-react";
@@ -32,7 +32,7 @@ export default function JoinedEventsPage() {
     (async () => {
       try {
         const query = new URLSearchParams({ email: session.user.email });
-        const res = await api.get(`${process.env.NEXT_PUBLIC_API_URL}/api/joined-events?${query}`);
+        const res = await api.get(`${API_URL}/api/joined-events?${query}`);
         if (res.ok && !cancelled) {
           const data = await res.json();
           const raw = data.events || data || [];

@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import AccessDenied from "@/components/access-denied";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui-button";
 import Link from "next/link";
@@ -110,7 +110,7 @@ function CreateEventForm() {
 
     setLoading(true);
     try {
-      const res = await api.post(`${process.env.NEXT_PUBLIC_API_URL}/api/events`, {
+      const res = await api.post(`${API_URL}/api/events`, {
         ...formData,
         eventDate: new Date(formData.eventDate).toISOString(),
         creatorName: session.user.name,

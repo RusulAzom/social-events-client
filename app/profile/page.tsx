@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRequireAuth } from "@/lib/use-require-auth";
 import AccessDenied from "@/components/access-denied";
-import { api } from "@/lib/api";
+import { api, API_URL } from "@/lib/api";
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui-button";
 import Image from "next/image";
@@ -11,22 +11,39 @@ import Image from "next/image";
 const DEFAULT_AVATAR =
   "https://png.pngtree.com/png-vector/20260121/ourlarge/pngtree-random-user-profile-generator-app-icon-creative-design-white-background-png-image_18583246.webp";
 
+function getSafeImageUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return DEFAULT_AVATAR;
+  if (trimmed.startsWith("/")) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.toString();
+    }
+  } catch {
+    // Fall back to default avatar while the user types an incomplete/invalid URL.
+  }
+  return DEFAULT_AVATAR;
+}
+
 export default function ProfilePage() {
   const { session, isPending, authenticated } = useRequireAuth();
   const [nameOverride, setNameOverride] = useState<string | null>(null);
   const [imageOverride, setImageOverride] = useState<string | null>(null);
+  const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
 
   const name = nameOverride ?? session?.user?.name ?? "";
   const image = imageOverride ?? session?.user?.image ?? "";
-  const displayImage = image || DEFAULT_AVATAR;
+  const candidateImage = getSafeImageUrl(image);
+  const displayImage = failedImageSrc === candidateImage ? DEFAULT_AVATAR : candidateImage;
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await api.put(`${process.env.NEXT_PUBLIC_API_URL}/api/profile`, { name, image });
+      const res = await api.put(`${API_URL}/api/profile`, { name, image });
       if (res.ok) {
         toast({ title: "Profile updated" });
       } else {
@@ -78,7 +95,8 @@ export default function ProfilePage() {
                 className="h-24 w-24 rounded-full object-cover border border-border"
                 width={96}
                 height={96}
-                priority
+                unoptimized
+                onError={() => setFailedImageSrc(displayImage)}
               />
             </div>
             <div className="flex-1">

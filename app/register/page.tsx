@@ -1,6 +1,7 @@
 "use client";
 
 import { authClient } from "@/lib/auth-client";
+import { POST_AUTH_ROUTE, usePostAuthRedirect } from "@/lib/use-require-auth";
 import { useState } from "react";
 import Link from "next/link";
 import { Mail, User, Image as ImageIcon, Lock } from "lucide-react";
@@ -16,6 +17,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
+  const { completeAuthRedirect } = usePostAuthRedirect("/register", loading);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,6 +41,7 @@ export default function RegisterPage() {
         email,
         password,
         image: image || undefined,
+        callbackURL: POST_AUTH_ROUTE,
       });
 
       if (response.error) {
@@ -50,9 +53,11 @@ export default function RegisterPage() {
         return;
       }
 
+      await completeAuthRedirect();
+
       toast({
         title: "Account created!",
-        description: "You have successfully registered. Please log in.",
+        description: "You have successfully registered and signed in.",
       });
     } catch (error) {
       toast({
