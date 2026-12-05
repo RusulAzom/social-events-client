@@ -1,6 +1,6 @@
 "use client";
 
-import { authClient } from "@/lib/auth-client";
+import { authClient, getSocialSignInErrorDescription } from "@/lib/auth-client";
 import { POST_AUTH_ROUTE, usePostAuthRedirect } from "@/lib/use-require-auth";
 import { useState } from "react";
 import Link from "next/link";
@@ -66,6 +66,33 @@ export default function RegisterPage() {
         variant: "destructive",
       });
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+
+    try {
+      const response = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: POST_AUTH_ROUTE,
+      });
+
+      if (response?.error) {
+        toast({
+          title: "Google sign-in failed",
+          description: getSocialSignInErrorDescription(response.error, "Google"),
+          variant: "destructive",
+        });
+        setLoading(false);
+      }
+    } catch (error) {
+      toast({
+        title: "Google sign-in failed",
+        description: error instanceof Error ? error.message : "An unexpected error occurred",
+        variant: "destructive",
+      });
       setLoading(false);
     }
   };
@@ -148,6 +175,17 @@ export default function RegisterPage() {
             {loading ? "Creating account..." : "Sign Up"}
           </Button>
         </form>
+
+        <div className="mt-6 space-y-3">
+          <Button
+            variant="outline"
+            onClick={handleGoogleSignIn}
+            disabled={loading}
+            className="w-full py-3 flex items-center justify-center gap-2"
+          >
+            Continue with Google
+          </Button>
+        </div>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
           Already have an account?{" "}

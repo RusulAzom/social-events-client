@@ -1,6 +1,6 @@
 "use client";
 
-import { authClient } from "@/lib/auth-client";
+import { authClient, getSocialSignInErrorDescription } from "@/lib/auth-client";
 import { POST_AUTH_ROUTE, usePostAuthRedirect } from "@/lib/use-require-auth";
 import { useState } from "react";
 import Link from "next/link";
@@ -51,25 +51,26 @@ export default function LoginPage() {
     }
   };
 
-  const handleGitHubSignIn = async () => {
+  const handleGoogleSignIn = async () => {
     setLoading(true);
+
     try {
       const response = await authClient.signIn.social({
-        provider: "github",
+        provider: "google",
         callbackURL: POST_AUTH_ROUTE,
       });
 
       if (response?.error) {
         toast({
-          title: "GitHub sign-in failed",
-          description: response.error.message || "Unable to start GitHub sign-in",
+          title: "Google sign-in failed",
+          description: getSocialSignInErrorDescription(response.error, "Google"),
           variant: "destructive",
         });
         setLoading(false);
       }
     } catch (error) {
       toast({
-        title: "GitHub sign-in failed",
+        title: "Google sign-in failed",
         description: error instanceof Error ? error.message : "An unexpected error occurred",
         variant: "destructive",
       });
@@ -125,8 +126,13 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-6">
-          <Button variant="outline" onClick={handleGitHubSignIn} disabled={loading} className="w-full py-3 flex items-center justify-center gap-2">
-            Continue with GitHub
+          <Button
+            variant="outline"
+            onClick={handleGoogleSignIn}
+            disabled={loading}
+            className="w-full py-3 flex items-center justify-center gap-2"
+          >
+            Continue with Google
           </Button>
         </div>
 

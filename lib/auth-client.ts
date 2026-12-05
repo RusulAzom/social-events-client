@@ -61,4 +61,23 @@ export const authClient = createAuthClient({
 
 export const { signOut } = authClient;
 
+export function getSocialSignInErrorDescription(
+  error: unknown,
+  provider = "Google"
+): string {
+  const err = error as { code?: unknown; message?: unknown } | null | undefined;
+  const envPrefix = provider.toUpperCase().replace(/[^A-Z0-9]+/g, "_");
+
+  if (
+    err?.code === "PROVIDER_NOT_FOUND" ||
+    err?.code === "CLIENT_ID_AND_SECRET_REQUIRED"
+  ) {
+    return `${provider} sign-in is not configured on this deployment. Set ${envPrefix}_CLIENT_ID and ${envPrefix}_CLIENT_SECRET in the environment.`;
+  }
+
+  return typeof err?.message === "string" && err.message.trim()
+    ? err.message
+    : `Unable to start ${provider} sign-in`;
+}
+
 export type Session = typeof authClient.$Infer.Session;
